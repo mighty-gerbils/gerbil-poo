@@ -71,8 +71,8 @@
       (d "#" (object->serial-number self) "#;{(inconsistent object)")
       (for-each (lambda (slot) (d " " slot)) (map car (append (object-slots self) (object-defaults self))))
       (d "}"))
-     ((and (.has? self .type) (.has? (.@ self .type) .print-representation)) ((.@ self .type .print-representation) self port options))
-     ((and (.has? self .type) (.has? (.@ self .type) .sexp<-)) (write ((.@ self .type .sexp<-) self) port))
+     ((.has? self .type .print-representation) ((.@ self .type .print-representation) self port options))
+     ((.has? self .type .sexp<-) (write ((.@ self .type .sexp<-) self) port))
      ((.has? self .type) (print-class-object self port options))
      ((.has? self print-representation) (.call self print-representation port options))
      ((.has? self sexp) (write (.@ self sexp) port))
@@ -108,7 +108,7 @@
 
 (defmethod (@method :write-json object)
   (lambda (self (writer : BufferedWriter) ctx)
-    (if (and (.has? self .type) (.has? (.@ self .type) .write-json))
+    (if (.has? self .type .write-json)
       (let (text (call-with-output-string ""
                    (lambda (port) ((.@ self .type .write-json) self port))))
         (writer.write-string-utf8 text))
@@ -116,8 +116,8 @@
 (defmethod (@method :json object)
   (lambda (self)
     (cond
-     ;;((and (.has? self .type) (.has? (.@ self .type) .write-json)) self) ;; TODO: Uncomment after vyzo/gerbil#595 goes through
-     ((and (.has? self .type) (.has? (.@ self .type) .json<-)) ((.@ self .type .json<-) self))
+     ;;((.has? self .type .write-json) self) ;; TODO: Uncomment after vyzo/gerbil#595 goes through
+     ((.has? self .type .json<-) ((.@ self .type .json<-) self))
      ((.has? self sexp) (object->string (.@ self sexp)))
      (else (hash<-object self)))))
 
@@ -221,9 +221,9 @@
                 slots)
       (s "}"))
     (cond
-     ((and (.has? self .type) (.has? (.@ self .type) .write-object))
+     ((.has? self .type .write-object)
       ((.@ self .type .write-object) we self))
-     ((and (.has? self .type) (.has? (.@ self .type) .sexp<-))
+     ((.has? self .type .sexp<-)
       (comma) (w ((.@ self .type .sexp<-) self)))
      ;;((.has? self .type) (print-class-object self (macro-writeenv-port we) (current-representation-options)))
      ((.has? self write-object) (.call self write-object we))

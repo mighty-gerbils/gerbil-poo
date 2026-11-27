@@ -174,7 +174,11 @@
 (defrules .has? ()
   ((_ x) #t)
   ((_ x slot) (.slot? x 'slot))
-  ((_ x slot1 slot2 slot3 ...) (and (.has? x slot1) (.has? x slot2 slot3 ...))))
+  ((_ x slot1 slot2 slot3 ...)
+   (let (receiver x)
+     (and (object? receiver) (.slot? receiver 'slot1)
+          (let (next (.ref receiver 'slot1))
+            (and (object? next) (.has? next slot2 slot3 ...)))))))
 
 ;; : (Listof Symbol) <- (Object _)
 (def (.all-slots self)

@@ -111,7 +111,7 @@
 (defmethod (@@method :sexp object)
   (λ (self)
     (cond
-     ((and (.has? self .type) (.has? (.@ self .type) .sexp<-)) (.call (.@ self .type) .sexp<- self))
+     ((.has? self .type .sexp<-) (.call (.@ self .type) .sexp<- self))
      ((.has? self sexp) (.@ self sexp))
      (else self))))
 

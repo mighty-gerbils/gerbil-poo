@@ -10,6 +10,19 @@
 
 (def object-test
   (test-suite "test suite for clan/poo/object"
+    (test-case ".has? follows the path and leaves the final slot lazy"
+      (.def baz (a (.o (b (.o (c 1))))))
+      (check (.has? baz a b c) => #t)
+      (check (.has? baz a d) => #f)
+      (def evaluations 0)
+      (def leaf {flag: #f lazy: (error "forced final slot")})
+      (def root {child: leaf sibling: 7})
+      (check (.has? (begin (set! evaluations (1+ evaluations)) root) child lazy) => #t)
+      (check evaluations => 1)
+      (check (.has? root child flag) => #t)
+      (check (.has? root child sibling) => #f)
+      (check (.has? root child flag missing) => #f)
+      (check (.has? root sibling missing) => #f))
     (test-case "simple tests from poo.md"
       (check-equal? (object? (.o (x 1) (y 2))) #t)
       (check-equal? (object? 42) #f)

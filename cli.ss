@@ -13,7 +13,7 @@
 (def (->getopt-spec x)
   (cond
    ((not (object? x)) (multicall-->getopt-spec x))
-   ((and (.has? x .type) (.has? (.@ x .type) .getopt-spec)) (->getopt-spec ((.@ x .type .getopt-spec) x)))
+   ((.has? x .type .getopt-spec) (->getopt-spec ((.@ x .type .getopt-spec) x)))
    ((.has? x getopt-spec) (->getopt-spec (.@ x getopt-spec)))
    (else (error "No getopt-spec" x))))
 
@@ -23,7 +23,7 @@
     (let ((parser (apply getopt (->getopt-spec x)))
           (processors
            (cond
-            ((and (.has? x .type) (.has? (.@ x .type) .process-opts)) ((.@ x .type .process-opts) x))
+            ((.has? x .type .process-opts) ((.@ x .type .process-opts) x))
             ((.has? x process-opts) (.@ x process-opts))
             (else (error "No process-opts" x)))))
       (def (process! opts) (pair-tree-for-each! processors (cut <> opts)))

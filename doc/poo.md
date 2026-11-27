@@ -636,7 +636,7 @@ For reflection on what slots an object does or doesn’t define, two functions a
 (assert-equal! (sort-symbols (.all-slots foo)) '(x y))
 ```
 
-A short-hand for one or multiple nested checks of `.key?` with unquoted key is available:
+A short-hand for one or multiple nested checks of `.slot?` with unquoted key is available:
 ```scheme
 (.def baz (a (.o (b (.o (c 1))))))
 (assert-equal! (.has? baz a b c) #t)
