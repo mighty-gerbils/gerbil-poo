@@ -10,9 +10,12 @@ The methods.table prototype derives operations for immutable tables from a concr
 
 ```scheme
 (.call table .ref bindings key) => :t
+(.call table .ref/opt bindings key) => (Maybe Some)
 (.call table .acons key value bindings) => :t
 (.call table .iter<- bindings) => Iterator
 ```
+
+Optional lookup returns `#f` for a missing key and `(Some value)` for a binding, including `(Some #f)` for a stored false value. Import `Some` from `:std/struct/option` to match the result.
 
 The table descriptor supplies the operations. The bindings are a separate value. Iterating yields key/value pairs. Persistent updates return a new value.
 

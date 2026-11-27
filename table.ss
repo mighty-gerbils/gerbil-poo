@@ -6,7 +6,7 @@
   :std/iter
   (only-in :std/list/alist acons)
   (only-in :clan/base compose !> fun)
-  (only-in :clan/option some some? option-ref option-get/default map/option some-value)
+  (only-in :std/struct/option Some Some? option-ref option-ref/else option-map Some-value)
   (only-in ./brace @method)
   (only-in ./io marshal)
   (only-in ./mop define-type Type. Any validate)
@@ -45,7 +45,7 @@
   .key?: (lambda (t key) (let/cc ret (.ref t key (lambda _ (ret #f))) #t))
 
   ;; : (Fun (Option Value) <- @ Key)
-  .ref/opt: (lambda (t key) (let/cc ret (some (.ref t key (lambda _ (ret #f))))))
+  .ref/opt: (lambda (t key) (let/cc ret (Some (.ref t key (lambda _ (ret #f))))))
 
   ;; : Unit <- (Fun Unit <- Key Value) @
   .for-each: (lambda (f t) (.foldl (lambda (k v a) (void (f k v))) (void) t))
@@ -54,7 +54,7 @@
   .for-each/reverse: (lambda (f t) (.foldr (lambda (k v a) (void (f k v))) (void) t))
 
   ;; : @ <- Key (Option Value) @
-  .acons/opt: (lambda (k ov t) (match ov (#f t) ((some v) (.acons k v t))))
+  .acons/opt: (lambda (k ov t) (match ov (#f t) ((Some v) (.acons k v t))))
 
   ;; : @ <- Key Value
   .singleton: (lambda (k v) (.acons k v .empty))
@@ -64,8 +64,8 @@
   ;; : @ <- (Fun (Option Value) <- Key (Option Value) (Option Value)) @ @
   .merge:
   (lambda (f ta tb)
-    (!> (.foldl (lambda (k va m) (.acons/opt k (f k (some va) (.ref/opt tb k)) m)) .empty ta)
-        (cut .foldl (lambda (k vb m) (if (.key? ta k) m (.acons/opt k (f k #f (some vb)) m))) <> tb)))
+    (!> (.foldl (lambda (k va m) (.acons/opt k (f k (Some va) (.ref/opt tb k)) m)) .empty ta)
+        (cut .foldl (lambda (k vb m) (if (.key? ta k) m (.acons/opt k (f k #f (Some vb)) m))) <> tb)))
 
   ;; : Nat <- @
   .count: (lambda (t) (.foldl (lambda (_1 _2 a) (1+ a)) 0 t))
@@ -83,10 +83,10 @@
   .<-list: (lambda (l) (foldr (fun (aconskv kv t) (.acons (car kv) (cdr kv) t)) .empty l))
 
   ;; : (Option (Pair Key Value)) <- @
-  .min-binding/opt: (lambda (t) (let/cc return (.for-each (lambda (k v) (return (some (cons k v)))) t) #f))
+  .min-binding/opt: (lambda (t) (let/cc return (.for-each (lambda (k v) (return (Some (cons k v)))) t) #f))
 
   ;; : (Option (Pair Key Value)) <- @
-  .max-binding/opt: (lambda (t) (let/cc return (.for-each/reverse (lambda (k v) (return (some (cons k v)))) t) #f))
+  .max-binding/opt: (lambda (t) (let/cc return (.for-each/reverse (lambda (k v) (return (Some (cons k v)))) t) #f))
 
   ;; : (Pair Key Value) <- @
   .min-binding: (lambda (t) (option-ref (.min-binding/opt t)))
@@ -105,14 +105,14 @@
   ;; : (Option (Pair Key Value)) <- (Fun Bool <- Key Value) @
   .find-first/opt:
   (lambda (p t) (let/cc return
-             (.for-each (lambda (k v) (when (p k v) (return (some (cons k v))))) t) #f))
+             (.for-each (lambda (k v) (when (p k v) (return (Some (cons k v))))) t) #f))
 
   ;; Linear scan for the last matching entry
   ;; BEWARE: this assumes for-each/reverse is in decreasing key order.
   ;; : (Option (Pair Key Value)) <- (Fun Bool <- Key Value) @
   .find-last/opt:
   (lambda (p t) (let/cc return
-             (.for-each/reverse (lambda (k v) (when (p k v) (return (some (cons k v))))) t) #f))
+             (.for-each/reverse (lambda (k v) (when (p k v) (return (Some (cons k v))))) t) #f))
 
   ;; : (Pair Key Value) <- (Fun Bool <- Key Value) @
   .find-first: (lambda (p t) (option-ref (.find-first/opt p t)))
@@ -128,11 +128,11 @@
     (if (equal? o u) t
         (match u
           (#f (.remove t k))
-          ((some v) (.acons k v t)))))
+          ((Some v) (.acons k v t)))))
 
   ;; : @ <- Key (Fun Value <- Value) @ ?(Fun Value <-)
   .update: (lambda (k f t (default false))
-             (.update/opt k (lambda (vo) (some (f (option-get/default vo default)))) t))
+             (.update/opt k (lambda (vo) (Some (f (option-ref/else vo default)))) t))
   ;; NB: For a handful of flat datastructures that don't have deep traversals, this could be better:
   ;;.update: (lambda (k f t (default false)) (.acons k (f (.ref t k (lambda _ (default)))) t))
 
@@ -140,7 +140,7 @@
   .union:
   (lambda (f a b)
     (def (g i a b)
-      (if a (if b (f i (some-value a) (some-value b)) a) b))
+      (if a (if b (f i (Some-value a) (Some-value b)) a) b))
     (.merge g a b))
 
   ;; : @ <- @ @
@@ -152,7 +152,7 @@
   ;; : Bool <- @ @
   .=?: (lambda (a b) (let/cc return
                   (.merge (lambda (_ a b)
-                            (unless (and a b (.call Value .=? (some-value a) (some-value b)))
+                            (unless (and a b (.call Value .=? (Some-value a) (Some-value b)))
                               (return #f)) #f)
                           a b) #t))
 
@@ -165,7 +165,7 @@
   .divide:
   (lambda (t)
     (match (.min-binding/opt t)
-      ((some (cons k v)) (values (.singleton k v) (let (r (.remove t k)) (and (not (.empty? r)) r))))
+      ((Some (cons k v)) (values (.singleton k v) (let (r (.remove t k)) (and (not (.empty? r)) r))))
       (#f (values #f #f))))
 
   ;; Split a table in two or more strictly smaller trees, if possible, a somewhat balanced way, if possible.
@@ -221,15 +221,15 @@
   .<-list: (lambda (l) (foldl .cons .empty l)) ;; : @ <- (List Elt)
   .sexp<-: (lambda (x) `(.call ,sexp .<-list (@list ,@(map (.@ Elt sexp<-) (.list<- x))))) ;; : Sexp <- @
   .min-elt: (lambda (t) (car (.call Table .min-binding t))) ;; : Elt <- @
-  .min-elt/opt: (lambda (t) (map/option car (.call Table .min-binding/opt t))) ;; : (Option Elt) <- @
+  .min-elt/opt: (lambda (t) (option-map car (.call Table .min-binding/opt t))) ;; : (Option Elt) <- @
   .max-elt: (lambda (t) (car (.call Table .max-binding t))) ;; : Elt <- @
-  .max-elt/opt: (lambda (t) (map/option car (.call Table .max-binding/opt t))) ;; : (Option Elt) <- @
+  .max-elt/opt: (lambda (t) (option-map car (.call Table .max-binding/opt t))) ;; : (Option Elt) <- @
   .choose: .min-elt ;; : Elt <- @
   .choose-opt: .min-elt/opt ;; : (Option Elt) <- @
-  .split: (lambda (elt t) (defvalues (a v b) (.call Table .split elt t)) (values a (some? v) b)) ;; : @ Bool @ <- Elt @
-  .find-first/opt: (lambda (f t) (map/option car (.call Table .find-first/opt (lambda (e _) (f e)) t))) ;; : (Option Elt) <- (Bool <- Elt) @
+  .split: (lambda (elt t) (defvalues (a v b) (.call Table .split elt t)) (values a (Some? v) b)) ;; : @ Bool @ <- Elt @
+  .find-first/opt: (lambda (f t) (option-map car (.call Table .find-first/opt (lambda (e _) (f e)) t))) ;; : (Option Elt) <- (Bool <- Elt) @
   .find-first: (lambda (f t) (option-ref (.find-first/opt f t))) ;; : Elt <- (Bool <- Elt) @
-  .find-last/opt: (lambda (f t) (map/option car (.call Table .find-last/opt (lambda (e _) (f e)) t))) ;; : (Option Elt) <- (Bool <- Elt) @
+  .find-last/opt: (lambda (f t) (option-map car (.call Table .find-last/opt (lambda (e _) (f e)) t))) ;; : (Option Elt) <- (Bool <- Elt) @
   .find-last: (lambda (f t) (option-ref (.find-last/opt f t))) ;; : Elt <- (Bool <- Elt) @
   .iter<-: (lambda (t from: (from #f))
              (let (bindings (if from (.call Table .iter<- t from) (.call Table .iter<- t)))
@@ -245,8 +245,8 @@
   .unmarshal: (compose .<-list (.@ .List .unmarshal))
   ;; TODO: for union, inter, diff, compare, equal, subset,
   ;; optimize for full subtables, by caching count in wrapper?
-  .union: (lambda (a b) (.call Table .merge (lambda (_1 _2 _3) (some (void))) a b)) ;; : @ <- @ @
-  .inter: (lambda (a b) (.call Table .merge (lambda (_ a b) (and a b (some (void)))) a b)) ;; : @ <- @ @
+  .union: (lambda (a b) (.call Table .merge (lambda (_1 _2 _3) (Some (void))) a b)) ;; : @ <- @ @
+  .inter: (lambda (a b) (.call Table .merge (lambda (_ a b) (and a b (Some (void)))) a b)) ;; : @ <- @ @
   .diff: (lambda (a b) (.call Table .merge (lambda (_ a b) (and (not b) a)))) ;; : @ <- @ @
   .compare: (lambda (a b) (.call Table .compare (lambda (_1 _2) 0) a b)) ;; : : Integer <- @ @
   .=?: (lambda (a b) (.call Table .=? a b)) ;; : Bool <- @ @

@@ -6,7 +6,7 @@
 
 (import
   :std/error :std/format :std/iter :std/number/misc :std/values
-  :clan/base :clan/option
+  :clan/base (only-in :std/struct/option Some)
   ./object ./mop ./brace ./number ./type ./fun ./io ./table)
 
 #;(import :clan/debug :clan/exception :gerbil/gambit/threads :gerbil/gambit/continuations)
@@ -539,7 +539,7 @@
               (lambda (k value default leftward rightward)
                 (let-values (((new-default tries)
                               (if (pred k)
-                                (values (some [k . value]) leftward)
+                                (values (Some [k . value]) leftward)
                                 (values default (reverse rightward)))))
                   (match tries
                     ([] new-default)
@@ -567,7 +567,7 @@
               (lambda (k value default leftward rightward)
                 (let-values (((new-default tries)
                               (if (pred k)
-                                (values (some [k . value]) rightward)
+                                (values (Some [k . value]) rightward)
                                 (values default (reverse leftward)))))
                   (match tries
                     ([] new-default)
@@ -594,7 +594,7 @@
   ;; l is the map with all the bindings of t whose key is strictly less than k;
   ;; r is the map with all the bindings of t whose key is strictly greater than k;
   ;; data is #f if t contains no binding for k,
-  ;; or (some v) if t binds v to k
+  ;; or (Some v) if t binds v to k
   ;; : @ (Option Value) @ <- Key @
   .split:
   (lambda (k t)
@@ -605,7 +605,7 @@
       (let srec ((k 0) (t t))
         (match (.unwrap t)
           ((Empty) (values .empty #f .empty))
-          ((Leaf v) (values .empty (some v) .empty))
+          ((Leaf v) (values .empty (Some v) .empty))
           ((Branch height left right)
            (if (bit-set? (1- height) k)
              (let-values (((l x r) (srec (.right-key height k) right)))
@@ -756,8 +756,8 @@
           (left (.make-skip (1- hcommon) (- hcommon h 2) (extract-bit-field (- hcommon h 1) 0 k) t))))
    (descend .empty h2 (.make-skip-step kh1 (.make-branch-step left []))))
 
-  .leaf<-opt: (match <> ((some v) (.leaf v)) (_ .empty))
-  .opt<-leaf: (lambda (t) (match (.unwrap t) ((Leaf v) (some v)) (_ #f)))
+  .leaf<-opt: (match <> ((Some v) (.leaf v)) (_ .empty))
+  .opt<-leaf: (lambda (t) (match (.unwrap t) ((Leaf v) (Some v)) (_ #f)))
 
   ;; : @ <- Key (Fun (Option Value) <- (Option Value)) @
   .update/opt:
@@ -851,13 +851,13 @@
      recurse: (cut <> <> <> <>)
      empty: (lambda () .empty)
      leaf: (lambda (k va vb)
-             (match (f k (some va) (some vb))
+             (match (f k (Some va) (Some vb))
                (#f .empty)
-               ((some v) (.leaf v))))
+               ((Some v) (.leaf v))))
      branch: (lambda (_ h l r) (.make-branch h l r))
      skip: (lambda (_ h l b c) (.make-skip h l b c))
-     onlya: (lambda (k a) (.map/key/opt (lambda (k v) (f k (some v) #f)) a k))
-     onlyb: (lambda (k b) (.map/key/opt (lambda (k v) (f k #f (some v))) b k))))
+     onlya: (lambda (k a) (.map/key/opt (lambda (k v) (f k (Some v) #f)) a k))
+     onlyb: (lambda (k b) (.map/key/opt (lambda (k v) (f k #f (Some v))) b k))))
 
   ;; Compare two trees lexicographically. TODO: should we always be using the Value's .comparer function?
   ;; : Integer <- (Integer <- a b) @[a/Value] @[b/Value]

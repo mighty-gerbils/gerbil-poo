@@ -39,3 +39,12 @@ Exactly describes a single value. Record describes named slots. Sum uses a tag t
 (element? Point (object<-alist '((x . 1) (y . 2)))) ;; => #t
 (element? Point (object<-alist '((x . 1))))         ;; => #f
 ```
+
+## Optional value descriptors
+
+```scheme
+(Maybe type) => object
+(OrFalse type) => object
+```
+
+The POO descriptor `(Maybe type)` uses `(void)` for absence, including JSON null. Its sentinel corresponds to `:clan/orvoid`. The descriptor `(OrFalse type)` uses `#f` for absence and corresponds to `:clan/maybe`. Both binary encodings use tag byte 0 for absence and tag byte 1 followed by the payload for presence.

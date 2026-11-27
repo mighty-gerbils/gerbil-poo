@@ -1,6 +1,7 @@
 (export #t)
 
 (import
+  (only-in :std/struct/option Some)
   :std/test
   :clan/base :clan/testing
   ../object ../mop ../number ../type ../trie
@@ -29,6 +30,11 @@
       (check-equal? (F .<-list '((1 . "b") (3 . "d")))
                     (Branch 1 (Skip 0 0 1 (Leaf "b"))
                               (Skip 0 0 1 (Leaf "d")))))
+    (test-case "optional lookup distinguishes false from a missing key"
+      (def dict (SimpleTrie UInt Any))
+      (def t (.call dict .singleton 1 #f))
+      (check-equal? (.call dict .ref/opt t 1) (Some #f))
+      (check-equal? (.call dict .ref/opt t 0) #f))
     (test-case "zipping"
       (defrule (check-leaf-focus k v t)
         (begin

@@ -15,7 +15,7 @@
               (only-in :std/list/list push!)
               (only-in :std/list/list-builder with-list-builder))
   (only-in :gerbil/runtime/error Exception)
-  (only-in :std/hash/misc hash->list/sort hash-ref/default hash-ensure-ref hash-ensure-modify!)
+  (only-in :std/hash/misc hash->list/sort hash-ref/else hash-ensure-ref hash-ensure-modify!)
   :std/iter
   (only-in :std/list/list-builder with-list-builder)
   (only-in :std/list/alist aset)
@@ -128,12 +128,12 @@
 
 (def (.ref self slot)
   (hash-ensure-ref (object-instance self) slot
-                   (lambda () ((hash-ref/default (object-%slot-funs self) slot
+                   (lambda () ((hash-ref/else (object-%slot-funs self) slot
                                             (cut cut no-applicable-method self slot))))))
 
 ;; Get an existing cached slot value from an object
 (def (.ref/cached self slot (default false))
-  (hash-ref/default (object-instance self) slot default))
+  (hash-ref/else (object-instance self) slot default))
 
 (defclass (NoApplicableMethod Exception) (self slot) transparent: #t)
 

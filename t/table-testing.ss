@@ -5,7 +5,7 @@
   :std/format :std/iter :std/list/list :std/number/misc :std/struct/queue :std/shuffle
   :clan/sort :std/test
   :clan/assert :clan/base :clan/debug
-  :clan/option :clan/timestamp :clan/roman
+  (only-in :std/struct/option Some) :clan/timestamp :clan/roman
   :clan/testing
   ../object ../mop)
 
@@ -66,7 +66,7 @@
       (assert-equal! (F .count m0) (1+ (length al)))
       (assert-equal! (F .ref m0 0) "0")
       (assert-equal! (F .key? m0 0) #t)
-      (assert-equal! (F .ref/opt m0 0) (some "0"))
+      (assert-equal! (F .ref/opt m0 0) (Some "0"))
       (assert-equal! (F .min-binding m0) '(0 . "0"))
       (assert-equal! (F .max-binding m0) (F .max-binding m))
       (assert-equal! '() (alist<- (foldl (lambda (kv m) (F .remove m (car kv))) m al)))
@@ -82,7 +82,7 @@
       (for-each! al
         (match <> ([k . v]
                    (assert-equal! (F .key? m k) #t)
-                   (assert-equal! (F .ref/opt m k) (some v))
+                   (assert-equal! (F .ref/opt m k) (Some v))
                    (assert-equal! (F .ref m k) v)))))))
 
 (def (read-only-linear-table-test T)
@@ -102,7 +102,7 @@
     (check-equal? (F .empty? (E .empty)) #t)
     (X "ref ref/opt key?")
     (check-equal? (F .key? (<-l '(10 12 57)) 12) #t)
-    (check-equal? (F .ref/opt (<-l '(10 12 57)) 12) (some "12"))
+    (check-equal? (F .ref/opt (<-l '(10 12 57)) 12) (Some "12"))
     (check-equal? (F .ref (<-l '(10 12 57)) 12) "12")
     (check-equal? (F .key? (<-l '(10 12 57)) 13) #f)
     (check-equal? (F .ref/opt (<-l '(10 12 57)) 13) #f)
@@ -116,12 +116,12 @@
     (check-equal? (alist<- (<-alist al-100-decimal)) al-100-decimal)
     (check-equal? (alist<- (<-alist al-100-latin)) al-100-latin)
     (X 'min-binding)
-    (check-equal? (F .min-binding/opt m-4) (some (cons 42 "42")))
+    (check-equal? (F .min-binding/opt m-4) (Some (cons 42 "42")))
     (check-equal? (F .min-binding m-4) (cons 42 "42"))
     (check-equal? (F .min-binding/opt (E .empty)) #f)
     (check-exception (F .min-binding (E .empty)) true)
     (X 'max-binding)
-    (check-equal? (F .max-binding/opt m-4) (some (cons 1729 "1729")))
+    (check-equal? (F .max-binding/opt m-4) (Some (cons 1729 "1729")))
     (check-equal? (F .max-binding m-4) (cons 1729 "1729"))
     (check-equal? (F .max-binding/opt (E .empty)) #f)
     (check-exception (F .max-binding (E .empty)) true)
@@ -161,7 +161,7 @@
     (check-equal? (alist<- (F .remove (<-l '(10 12 57)) 12)) (l 10 57))
     (check-equal? (F .count (F .remove (<-alist al-100-decimal) 42)) 99)
     (check-equal? (F .ref/opt (F .remove (<-alist al-100-decimal) 42) 42) #f)
-    (check-equal? (F .ref/opt (F .remove (<-alist al-100-decimal) 42) 41) (some "41"))
+    (check-equal? (F .ref/opt (F .remove (<-alist al-100-decimal) 42) 41) (Some "41"))
 
     (X 'foldl)
     (check-equal? (alist<- (F .foldl (E .acons) (<-l '(20 30)) (<-alist (make-alist 2)))) '((1 . "1") (2 . "2") (20 . "20") (30 . "30")))
@@ -274,14 +274,14 @@
     (test-case "update/opt toggle"
       (def t1 (F .<-list '((13 . "a") (21 . "bee") (34 . "c"))))
       (def t2 (F .<-list '((13 . "a") (34 . "c"))))
-      (def toggle (match <> ((some _) #f) (#f (some "I'm back"))))
+      (def toggle (match <> ((Some _) #f) (#f (Some "I'm back"))))
       (check-equal? (alist<- (F .update/opt 21 toggle t1)) (alist<- t2))
       (check-equal? (alist<- (F .update/opt 21 toggle t2))
                     '((13 . "a") (21 . "I'm back") (34 . "c"))))
     (test-case "update/opt 1597 toggle"
       (def t1 (F .<-list '((34 . "34") (13 . "13"))))
       (def t2 (F .<-list '((13 . "13") (34 . "34") (1597 . "veni, vidi"))))
-      (def toggle (match <> ((some _) #f) (#f (some "veni, vidi"))))
+      (def toggle (match <> ((Some _) #f) (#f (Some "veni, vidi"))))
       (check-equal? (alist<- (F .update/opt 1597 toggle t1)) (alist<- t2))
       (check-equal? (alist<- (F .update/opt 1597 toggle t2)) (alist<- t1))
       (def t3 (F .singleton 1597 "veni, vidi"))
