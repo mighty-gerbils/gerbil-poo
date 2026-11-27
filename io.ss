@@ -265,7 +265,7 @@
             (else (s "#") (w (object->serial-number self))
                   (s " #;(TV ") (w type) (s " ") (w value) (s ")")))))))))
 
-(def (TS type text) (TV type (<-string type text)))
+(def (TS type string) (TV type (<-string type string)))
 (def (TJ type json-string) (TV type (<-json-string type json-string)))
 
 ;; v0.19 no longer forwards Gambit's printer to the Gerbil :wr method.

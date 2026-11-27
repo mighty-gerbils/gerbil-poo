@@ -29,8 +29,8 @@ The offset defaults to zero and the count to the remaining length. read-bytes-in
 (<-bytes type bytes) => :t
 (marshal type value port)
 (unmarshal type port) => :t
-(TS type text) => TV
-(TJ type json-text) => TV
+(TS type string) => TV
+(TJ type json-string) => TV
 ```
 
 Marshalling writes a self-delimiting value. Raw byte conversions follow the descriptor’s own format. TS parses a descriptor-specific string and TJ parses its JSON representation.
