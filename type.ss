@@ -6,6 +6,7 @@
 (import
   (only-in :std/list/list append-map)
   (only-in :std/assert assert!)
+  (only-in :std/struct/option Some Some? Some-value)
   :std/iter
   (only-in :std/vector/u8vector big uint->u8vector u8vector->uint)
   (only-in :std/hash/misc hash-key-value-map hash-ensure-ref)
@@ -289,7 +290,7 @@
   .json<-: (compose (.@ .Pair .json<-) .<-pair)
   .<-json: (compose .<-pair (.@ .Pair .<-json)))
 
-(define-type (Maybe. @ [methods.bytes<-marshal Type.] type)
+(define-type (OrVoid. @ [methods.bytes<-marshal Type.] type)
   .element?: (lambda (x) (or (void? x) (element? type x)))
   .sexp<-: (lambda (v) (if (void? v) '(void) (sexp<- type v)))
   .json<-: (lambda (v) (if (void? v) v ((.@ type .json<-) v)))
@@ -297,9 +298,9 @@
   .marshal: (λ (x port) (cond ((void? x) (write-u8 0 port))
                               (else (write-u8 1 port) (marshal type x port))))
   .unmarshal: (λ (port) (if (zero? (read-u8 port)) (void) (unmarshal type port))))
-(def (Maybe type) {(:: @ Maybe.) (type) sexp: `(Maybe ,(.@ type sexp))})
+(def (OrVoid type) {(:: @ OrVoid.) (type) sexp: `(OrVoid ,(.@ type sexp))})
 
-(define-type (OrFalse. @ [methods.bytes<-marshal Type.] type)
+(define-type (Maybe. @ [methods.bytes<-marshal Type.] type)
   .element?: (lambda (x) (or (not x) (element? type x)))
   .sexp<-: (lambda (v) (and v (sexp<- type v)))
   .json<-: (lambda (v) (and v ((.@ type .json<-) v)))
@@ -307,7 +308,29 @@
   .marshal: (λ (x port) (cond (x (write-u8 1 port) (marshal type x port))
                               (else (write-u8 0 port))))
   .unmarshal: (λ (port) (and (not (zero? (read-u8 port))) (unmarshal type port))))
-(def (OrFalse type) {(:: @ OrFalse.) (type) sexp: `(OrFalse ,(.@ type sexp))})
+(def (Maybe type) {(:: @ Maybe.) (type) sexp: `(Maybe ,(.@ type sexp))})
+
+(define-type (Option. @ [methods.bytes<-marshal Type.] type)
+  .element?: (lambda (x) (or (not x) (and (Some? x) (element? type (Some-value x)))))
+  .sexp<-: (lambda (x) (and x `(Some ,(sexp<- type (Some-value x)))))
+  .json<-: (lambda (x) (if x [(json<- type (Some-value x))] []))
+  .<-json: (lambda (j)
+             (match j
+               ([] #f)
+               ([v] (Some (<-json type v)))
+               (_ (raise-type-error @ j "expected a zero- or one-element JSON array"))))
+  .marshal: (lambda (x port)
+              (if x
+                (let (v (Some-value x))
+                  (write-u8 1 port)
+                  (marshal type v port))
+                (write-u8 0 port)))
+  .unmarshal: (lambda (port)
+                (case (read-u8 port)
+                  ((0) #f)
+                  ((1) (Some (unmarshal type port)))
+                  (else (error "Invalid or missing Option tag")))))
+(def (Option type) {(:: @ Option.) (type) sexp: `(Option ,(.@ type sexp))})
 
 (define-type (Map. @ [methods.string&bytes&marshal<-json Type.] Key Value)
   .element?: (lambda (x) (and (hash-table? x)

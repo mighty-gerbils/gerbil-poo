@@ -43,8 +43,17 @@ Exactly describes a single value. Record describes named slots. Sum uses a tag t
 ## Optional value descriptors
 
 ```scheme
+(OrVoid type) => object
 (Maybe type) => object
-(OrFalse type) => object
+(Option type) => object
 ```
 
-The POO descriptor `(Maybe type)` uses `(void)` for absence, including JSON null. Its sentinel corresponds to `:clan/orvoid`. The descriptor `(OrFalse type)` uses `#f` for absence and corresponds to `:clan/maybe`. Both binary encodings use tag byte 0 for absence and tag byte 1 followed by the payload for presence.
+| Descriptor | Absent | Present | JSON encoding |
+|---|---|---|---|
+| `(OrVoid T)` | `(void)` | a bare T | null or the payload |
+| `(Maybe T)` | `#f` | a bare T | false or the payload |
+| `(Option T)` | `#f` | `(Some value)` | an empty array or a one-element array |
+
+Use `Some` from `:std/struct/option` when a present payload can itself be false. All three binary encodings use byte 0 for absence and byte 1 followed by the encoded payload for presence.
+
+When migrating old POO declarations, rename the former `Maybe` to `OrVoid` and `OrFalse` to `Maybe`. Applying those renames preserves existing JSON and binary data.

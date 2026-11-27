@@ -1,7 +1,8 @@
 (export
   type-test)
 
-(import :std/assert :std/test :clan/base ../object ../mop ../number ../type)
+(import :std/assert :std/test (only-in :std/struct/option Some)
+        :clan/base (only-in ../io bytes<- <-bytes) ../object ../mop ../number ../type)
 
 (defrule (check-rep parse unparse rep obj)
   (begin ;;let ((rep rep) (obj obj))
@@ -12,6 +13,36 @@
 
 (def type-test
   (test-suite "test suite for clan/poo/type"
+    (test-case "optional descriptors preserve their distinct sentinels"
+      (def nullable (OrVoid Bool))
+      (def maybe (Maybe UInt))
+      (def opt (Option Bool))
+      (check-equal? (bytes<- nullable (void)) #u8(0))
+      (check-equal? (bytes<- nullable #f) #u8(1 0))
+      (check-equal? (<-bytes nullable #u8(0)) (void))
+      (check-equal? (<-json nullable #f) #f)
+      (check-equal? (json<- nullable (void)) (void))
+      (check-equal? (bytes<- maybe #f) #u8(0))
+      (check-equal? (<-bytes maybe #u8(0)) #f)
+      (check-equal? (<-json maybe (json<- maybe 0)) 0)
+      (check-equal? (element? opt (Some #f)) #t)
+      (check-equal? (element? opt #t) #f)
+      (check-equal? (sexp<- opt (Some #f)) '(Some #f))
+      (check-equal? (json<- opt #f) [])
+      (check-equal? (json<- opt (Some #f)) [#f])
+      (check-equal? (<-json opt []) #f)
+      (check-equal? (<-json opt [#f]) (Some #f))
+      (check-exception (<-json opt [#f #t]) TypeError?)
+      (check-equal? (bytes<- opt #f) #u8(0))
+      (check-equal? (bytes<- opt (Some #f)) #u8(1 0))
+      (check-equal? (<-bytes opt #u8(0)) #f)
+      (check-equal? (<-bytes opt #u8(1 0)) (Some #f))
+      (check-exception (<-bytes opt #u8(2)) true)
+      (check-exception (<-bytes opt #u8()) true)
+      (def nested (Option opt))
+      (check-equal? (json<- nested (Some #f)) [[]])
+      (check-equal? (<-json nested [[#f]]) (Some (Some #f)))
+      (check-equal? (<-bytes nested #u8(1 0)) (Some #f)))
     (test-case "simple tests"
       (def MyRange (IntegerRange min: 100 max: 200))
       (map (λ-match ([type element] (assert! (element? type element))))

@@ -893,7 +893,7 @@
 
   ;; Split a tree in two strictly smaller trees, if possible, in a somewhat balanced way, if possible.
   ;; NB: We assume that #f, if a valid wrapped trie, is the empty trie.
-  ;; : (OrFalse @) (OrFalse @) <- @
+  ;; : (Maybe @) (Maybe @) <- @
   .divide:
   (lambda (t)
     (match (.unwrap t)

@@ -161,7 +161,7 @@
   ;; if the table had at least two elements.
   ;; ASSUMES that #f, if a valid table, is the empty table.
   ;; This default method does the stupid thing of taking the first element off.
-  ;; : (OrFalse @) (OrFalse @) <- @
+  ;; : (Maybe @) (Maybe @) <- @
   .divide:
   (lambda (t)
     (match (.min-binding/opt t)
@@ -256,7 +256,7 @@
 (define-type (PreZipping. @ [Type.]
   ;; StepF :: Type <- Type
   ;; PathF :: Type <- Type
-  .path-step ;; (OrFalse (Pair (StepF a) (PathF a))) <- (PathF a)
+  .path-step ;; (Maybe (Pair (StepF a) (PathF a))) <- (PathF a)
   .step-down)) ;; (PathF a) <- (StepF a) (PathF a)
 
 (define-type (Zipping. @ [PreZipping.]
