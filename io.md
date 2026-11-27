@@ -10,16 +10,18 @@ Use these operations with binary ports or prototype objects implementing the cor
 
 ```scheme
 (object-read-byte input) => :t
-(object-write-byte byte output)
-(read-bytes-into bytes input offset: start length: count) => :integer
-(object-read-bytes count input) => :u8vector
-(object-write-bytes bytes output offset: start length: count)
+(object-write-byte output byte)
+(read-bytes-into input bytes offset: start length: count) => :integer
+(object-read-bytes input count) => :u8vector
+(object-write-bytes output bytes offset: start length: count)
 ```
+
+The first argument is always the stream. A prototype supplies procedure slots with the same names prefixed by a dot. For example, `.object-write-byte` takes the byte alone. Bulk operations can be specialized as slots or derived from the single-byte operations. Both writes return `(void)`. A single-byte read returns a byte or the EOF object.
 
 The offset defaults to zero and the count to the remaining length. read-bytes-into returns the number copied, including zero at EOF. object-read-bytes requires the full count and raises on premature EOF.
 
 ```scheme
-(object-read-bytes 2 (open-input-u8vector #u8(4 5 6))) ;; => #u8(4 5)
+(object-read-bytes (open-input-u8vector #u8(4 5 6)) 2) ;; => #u8(4 5)
 ```
 
 ## Representations

@@ -25,11 +25,12 @@
 (def (object-read-byte in)
   (if (input-port? in) (read-u8 in) (.call in .object-read-byte)))
 
-(def (object-write-byte byte out)
-  (if (output-port? out) (write-u8 byte out) (.call out .object-write-byte byte)))
+(def (object-write-byte out byte)
+  (if (output-port? out) (write-u8 byte out) (.call out .object-write-byte byte))
+  (void))
 
 ;; Return the number of bytes copied, including zero at EOF.
-(def (read-bytes-into bs in offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
+(def (read-bytes-into in bs offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
   (check-argument (<= 0 offset (+ offset length) (u8vector-length bs)) "valid byte range" [offset length])
   (cond
    ((zero? length) 0)
@@ -42,24 +43,25 @@
           (if (eof-object? byte) n
             (begin (u8vector-set! bs (+ offset n) byte) (loop (1+ n))))))))))
 
-(def (object-read-bytes length in)
+(def (object-read-bytes in length)
   (if (and (object? in) (.has? in .object-read-bytes))
     (.call in .object-read-bytes length)
     (let (bs (make-u8vector length))
       (let loop ((offset 0))
         (unless (= offset length)
-          (let (n (read-bytes-into bs in offset: offset))
+          (let (n (read-bytes-into in bs offset: offset))
             (when (zero? n) (error "Unexpected end of byte stream" length offset))
             (loop (+ offset n)))))
       bs)))
 
-(def (object-write-bytes bs out offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
+(def (object-write-bytes out bs offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
   (check-argument (<= 0 offset (+ offset length) (u8vector-length bs)) "valid byte range" [offset length])
   (cond
    ((output-port? out) (write-subu8vector bs offset (+ offset length) out))
    ((.has? out .object-write-bytes) (.call out .object-write-bytes bs offset: offset length: length))
    (else (for ((i (in-range offset (+ offset length))))
-           (object-write-byte (u8vector-ref bs i) out)))))
+           (object-write-byte out (u8vector-ref bs i)))))
+  (void))
 
 ;;; Printing objects as per std/misc/repr
 
