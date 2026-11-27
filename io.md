@@ -16,9 +16,9 @@ Use these operations with binary ports or prototype objects implementing the cor
 (object-write-bytes output bytes offset: start length: count)
 ```
 
-The first argument is always the stream. A prototype supplies procedure slots with the same names prefixed by a dot. For example, `.object-write-byte` takes the byte alone. Bulk operations can be specialized as slots or derived from the single-byte operations. Both writes return `(void)`. A single-byte read returns a byte or the EOF object.
+The first argument is always the stream. A prototype supplies procedure slots with the same names prefixed by a dot. For example, `.object-write-byte` takes the byte alone. Bulk operations can be specialized as slots or derived from the single-byte operations. Both write methods must return `(void)`. A single-byte read must return an exact integer from 0 through 255 or the EOF object.
 
-The offset defaults to zero and the count to the remaining length. read-bytes-into returns the number copied, including zero at EOF. object-read-bytes requires the full count and raises on premature EOF.
+The offset and count are nonnegative exact integers. The offset defaults to zero and the count to the remaining buffer length. `read-bytes-into` returns the exact number copied, between zero and the requested count inclusive, with zero at EOF. `object-read-bytes` returns a bytevector of exactly the requested length and raises on premature EOF. Each operation raises an error if a prototype method returns a value outside its contract.
 
 ```scheme
 (object-read-bytes (open-input-u8vector #u8(4 5 6)) 2) ;; => #u8(4 5)

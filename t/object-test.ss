@@ -12,6 +12,9 @@
   (test-suite "test suite for clan/poo/object"
     (test-case ".has? follows the path and leaves the final slot lazy"
       (.def baz (a (.o (b (.o (c 1))))))
+      (check (.has? #f a) => #f)
+      (check (.has? #f a b) => #f)
+      (check (.has? 42 a) => #f)
       (check (.has? baz a b c) => #t)
       (check (.has? baz a d) => #f)
       (def evaluations 0)

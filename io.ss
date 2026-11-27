@@ -23,19 +23,32 @@
 ;;; Byte I/O
 
 (def (object-read-byte in)
-  (if (input-port? in) (read-u8 in) (.call in .object-read-byte)))
+  (if (input-port? in) (read-u8 in)
+    (let (byte (.call in .object-read-byte))
+      (unless (or (eof-object? byte) (and (exact-integer? byte) (<= 0 byte 255)))
+        (error "Invalid .object-read-byte result" byte))
+      byte)))
 
 (def (object-write-byte out byte)
-  (if (output-port? out) (write-u8 byte out) (.call out .object-write-byte byte))
+  (check-argument (and (exact-integer? byte) (<= 0 byte 255)) "byte" byte)
+  (if (output-port? out) (write-u8 byte out)
+    (let (result (.call out .object-write-byte byte))
+      (unless (eq? result (void)) (error "Invalid .object-write-byte result" result))))
   (void))
 
 ;; Return the number of bytes copied, including zero at EOF.
 (def (read-bytes-into in bs offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
-  (check-argument (<= 0 offset (+ offset length) (u8vector-length bs)) "valid byte range" [offset length])
+  (check-argument (and (exact-integer? offset) (exact-integer? length)
+                       (<= 0 offset (+ offset length) (u8vector-length bs)))
+                  "valid byte range" [offset length])
   (cond
    ((zero? length) 0)
    ((input-port? in) (read-subu8vector bs offset (+ offset length) in))
-   ((.has? in .read-bytes-into) (.call in .read-bytes-into bs offset: offset length: length))
+   ((.has? in .read-bytes-into)
+    (let (n (.call in .read-bytes-into bs offset: offset length: length))
+      (unless (and (exact-integer? n) (<= 0 n length))
+        (error "Invalid .read-bytes-into count" n length))
+      n))
    (else
     (let loop ((n 0))
       (if (= n length) n
@@ -44,8 +57,12 @@
             (begin (u8vector-set! bs (+ offset n) byte) (loop (1+ n))))))))))
 
 (def (object-read-bytes in length)
-  (if (and (object? in) (.has? in .object-read-bytes))
-    (.call in .object-read-bytes length)
+  (check-argument (and (exact-integer? length) (>= length 0)) "nonnegative exact integer" length)
+  (if (.has? in .object-read-bytes)
+    (let (bs (.call in .object-read-bytes length))
+      (unless (and (u8vector? bs) (= (u8vector-length bs) length))
+        (error "Invalid .object-read-bytes result" bs length))
+      bs)
     (let (bs (make-u8vector length))
       (let loop ((offset 0))
         (unless (= offset length)
@@ -55,10 +72,14 @@
       bs)))
 
 (def (object-write-bytes out bs offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
-  (check-argument (<= 0 offset (+ offset length) (u8vector-length bs)) "valid byte range" [offset length])
+  (check-argument (and (exact-integer? offset) (exact-integer? length)
+                       (<= 0 offset (+ offset length) (u8vector-length bs)))
+                  "valid byte range" [offset length])
   (cond
    ((output-port? out) (write-subu8vector bs offset (+ offset length) out))
-   ((.has? out .object-write-bytes) (.call out .object-write-bytes bs offset: offset length: length))
+   ((.has? out .object-write-bytes)
+    (let (result (.call out .object-write-bytes bs offset: offset length: length))
+      (unless (eq? result (void)) (error "Invalid .object-write-bytes result" result))))
    (else (for ((i (in-range offset (+ offset length))))
            (object-write-byte out (u8vector-ref bs i)))))
   (void))

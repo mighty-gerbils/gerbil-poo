@@ -31,7 +31,7 @@ Association-list keys are symbols. Mixing uses C3 precedence. A carbon copy repl
 (.has? object slot ...) => :boolean
 ```
 
-Use .ref for a computed symbol. The .@ syntax follows a path of literal names. `.has?` follows the same path as `.@`. It forces intermediate slots to find the next receiver. A missing slot or a non-object intermediate returns `#f`. The final slot is checked for presence without forcing its value, so a slot containing `#f` is present.
+Use .ref for a computed symbol. The .@ syntax follows a path of literal names. `.has?` follows the same path as `.@`. It forces intermediate slots to find the next receiver. For a nonempty path, a missing slot or a non-object receiver at any step returns `#f`. The final slot is checked for presence without forcing its value, so a slot containing `#f` is present.
 
 ```scheme
 (.has? (object<-alist '((enabled . #f))) enabled) ;; => #t
