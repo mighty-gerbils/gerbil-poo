@@ -52,6 +52,15 @@
            [[Object 5]
             [Amount (.new Amount (quantity 100))] ;; missing unit
             ]))
+    (test-case "curried function types"
+      (check (.@ (Fun Bool -> Integer -> Object) sexp)
+             => (.@ (Fun Bool -> (Fun Integer -> Object)) sexp))
+      (check (.@ (Fun Object <- Integer <- Bool) sexp)
+             => (.@ (Fun Bool -> (Fun Integer -> Object)) sexp)))
+    (test-case "effective optionality"
+      (check (.call Slot .effectively-optional? Slot.) => #f)
+      (check (.call Slot .effectively-optional? {optional: #t}) => #t)
+      (check (.call Slot .effectively-optional? {default: #f}) => #t))
     (test-case "Lenses"
       (check-equal?
        (.alist (.call Lens .modify (slot-lens 'a) 1+ {a: 1 b: 6}))

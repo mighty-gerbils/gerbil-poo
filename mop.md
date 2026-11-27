@@ -21,6 +21,15 @@ Validation may transform a value, for example by wrapping a function with argume
 (validate Bool #t) ;; => #t
 ```
 
+## Function types
+
+```scheme
+(Fun input ... -> output ...) => type
+(Fun output ... <- input ...) => type
+```
+
+Repeated arrows describe curried functions. `(Fun A -> B -> C)` and `(Fun C <- B <- A)` both mean `(Fun A -> (Fun B -> C))`. Use a nested `Fun` to change arrow direction.
+
 ## Classes and generic functions
 
 ```scheme

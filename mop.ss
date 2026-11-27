@@ -236,8 +236,6 @@
   {(:: @ Function.) (outputs) (inputs)
    sexp: `(Function (@list ,@(map (cut .@ <> sexp) outputs)) (@list ,@(map (cut .@ <> sexp) inputs)))})
 
-;; The expander complains "Syntax Error: Ambiguous pattern".
-;; TODO: Use syntax-case, detect when there are opposite arrows, curry when there are multiple ones?
 ;; With no arrow, it's a thunk (no inputs) with the given outputs.
 (defsyntax (Fun stx)
   (syntax-case stx ()
@@ -246,6 +244,8 @@
        (cond
         ((list-index (lambda (x) (eq? (stx-e x) '<-)) iol)
          => (lambda (k)
+              (when (list-index (lambda (x) (eq? (stx-e x) '->)) iol)
+                (raise-syntax-error #f "Mixed arrow directions in Fun" stx))
               (defvalues (outputs inputs) (split-at iol k))
               (let loop ((o outputs) (i (cdr inputs)))
                 (cond
@@ -259,9 +259,9 @@
               (defvalues (inputs ios) (split-at iol k))
               (let loop ((i inputs) (iol (cdr ios)))
                 (cond
-                 ((list-index (lambda (x) (eq? (stx-e x) '->)) i)
+                 ((list-index (lambda (x) (eq? (stx-e x) '->)) iol)
                   => (lambda (k)
-                       (defvalues (inputs moreios) (split-at i k))
+                       (defvalues (inputs moreios) (split-at iol k))
                        [#'Function [#'@list (loop inputs (cdr moreios))] [#'@list . i]]))
                  (else [#'Function [#'@list . iol] [#'@list . i]])))))
         (else
@@ -337,7 +337,7 @@
     optional: {type: Bool default: #f}
     hidden: {type: Bool default: #f}}
   proto: {.type: @ optional: #f hidden: #f}
-  .effectively-optional?: (lambda (x) (or (.@ x optional?) (.has? x default)))
+  .effectively-optional?: (lambda (x) (or (and (.has? x optional) (.@ x optional)) (.has? x default)))
   .slot.check:
     (λ (@@ slot-name x)
       (with-slots (type constant optional) @@
