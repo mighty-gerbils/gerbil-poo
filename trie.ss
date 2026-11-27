@@ -5,8 +5,7 @@
 (export #t)
 
 (import
-  :gerbil/gambit
-  :std/error :std/format :std/iter :std/misc/number :std/sugar :std/values
+  :std/error :std/format :std/iter :std/number/misc :std/values
   :clan/base :clan/option
   ./object ./mop ./brace ./number ./type ./fun ./io ./table)
 
@@ -912,21 +911,16 @@
   ;; : (Iterator (Pair Key Value)) <- @ ?Key
   .iter<-:
   (lambda (t (from 0))
-    (def (next it)
-      (defvalues (r ne)
-        (let loop ((e (iterator-e it)))
-          (match e
-            ([] (values iter-end []))
-            ([[k . t] . kts]
-             (match (.unwrap t)
-               ((Empty) (loop kts))
-               ((Leaf v) (values [k . v] kts))
-               ((Branch h l r) (loop [[k . l] [(.right-key h k) . r] . kts]))
-               ((Skip h l b c) (loop [[(.skip-key h l b k) . c] . kts])))))))
-      (set! (iterator-e it) ne)
-      r)
-    (when (positive? from) (let-values (((_1 _2 r) (.split (1- from) t))) (set! t r)))
-    (make-iterator [[0 . t]] next)))
+    (when (positive? from)
+      (let-values (((_1 _2 right) (.split (1- from) t))) (set! t right)))
+    (in-coroutine
+     (lambda (yield)
+       (let visit ((k 0) (node t))
+         (match (.unwrap node)
+           ((Empty) (void))
+           ((Leaf v) (yield (cons k v)))
+           ((Branch h left right) (visit k left) (visit (.right-key h k) right))
+           ((Skip h l b child) (visit (.skip-key h l b k) child))))))))
 
 (define-type (TrieSet. @ Set<-Table.)
   Table: {(:: @ Trie.) Value: Unit}

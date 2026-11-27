@@ -3,8 +3,8 @@
 (export #t)
 
 (import
-  (only-in :std/iter for/fold :iter iterator-next iterator-next-set!)
-  (only-in :std/misc/alist acons)
+  :std/iter
+  (only-in :std/list/alist acons)
   (only-in :clan/base compose !> fun)
   (only-in :clan/option some some? option-ref option-get/default map/option some-value)
   (only-in ./brace @method)
@@ -183,7 +183,7 @@
   .<-iter: (lambda (s (t .empty)) (for/fold (t t) (kv s) (.acons (car kv) (cdr kv) t)))
 
   ;; : (Iterator (Pair Key Value)) <- @
-  .iter<-: (lambda (x) (:iter (.list<- x)))
+  .iter<-: (lambda (x) (iter (.list<- x)))
 
   ;; : (Lens Value <- @) <- Key
   .lens: (lambda (k) {get: (lambda (t) (.ref t k)) set: (lambda (t v) (.acons k v t))})
@@ -231,8 +231,10 @@
   .find-first: (lambda (f t) (option-ref (.find-first/opt f t))) ;; : Elt <- (Bool <- Elt) @
   .find-last/opt: (lambda (f t) (map/option car (.call Table .find-last/opt (lambda (e _) (f e)) t))) ;; : (Option Elt) <- (Bool <- Elt) @
   .find-last: (lambda (f t) (option-ref (.find-last/opt f t))) ;; : Elt <- (Bool <- Elt) @
-  .iter<-: (lambda (t from: (from 0)) (def i (.call Table .iter<- t from: from)) ;; : (Iterator Elt) <- @ ?Elt
-              (set! (iterator-next i) (compose car (iterator-next i))) i)
+  .iter<-: (lambda (t from: (from #f))
+             (let (bindings (if from (.call Table .iter<- t from) (.call Table .iter<- t)))
+               (in-coroutine (lambda (yield)
+                               (for (binding bindings) (yield (car binding)))))))
   .<-iter: (lambda (s (t .empty)) (for/fold (t t) (elt s) (.cons elt t))) ;; : @ <- (Iterator Elt) ?@
   .List: (List Elt)
   .json<-: (compose (.@ .List .json<-) .list<-) ;; : Json <- @

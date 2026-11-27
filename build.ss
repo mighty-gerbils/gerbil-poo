@@ -5,14 +5,11 @@
 ;; where [cmd] is typically left empty (same as "compile"), e.g.
 ;;   ./build.ss compile --O -t -g
 ;; Note that may you need to first:
-;;   gxpkg install git.cons.io/mighty-gerbils/gerbil-utils
+;;   gxpkg install git.cons.io/mighty-gerbils/gerbil-utils@gerbil-v0.19
 
-(import :std/make :clan/base :clan/building)
+(import :clan/building)
 
-(def (spec)
-  (!> (all-gerbil-modules)
-      (cut apply add-build-options <> "io" (include-gambit-sharp))
-      (cut cons "t/table-testing" <>)))
+(def (spec) (cons "t/table-testing" (all-gerbil-modules)))
 
 (init-build-environment!
  name: "Gerbil-poo"

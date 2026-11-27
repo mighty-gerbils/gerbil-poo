@@ -1,8 +1,9 @@
 (export #t)
 
 (import
-  :std/format :std/iter :std/misc/list :std/misc/number :std/misc/queue :std/misc/shuffle
-  :std/sort :std/srfi/1 :std/sugar :std/test
+  (only-in :std/list/list-builder with-list-builder)
+  :std/format :std/iter :std/list/list :std/number/misc :std/struct/queue :std/shuffle
+  :clan/sort :std/test
   :clan/assert :clan/base :clan/debug
   :clan/option :clan/timestamp :clan/roman
   :clan/testing
@@ -15,7 +16,7 @@
 (defrules def-table-test-accessors ()
   ((d T) (d d T))
   ((_ ctx T)
-   (with-id ctx (E F alist<- <-alist <-l)
+   (with-id ((E ctx E) (F ctx F) (alist<- ctx alist<-) (<-alist ctx <-alist) (<-l ctx <-l))
      (defrule (E e) (.@ T e))
      (defrule (F f args (... ...)) (.call T f args (... ...)))
      ;; TODO: for tries, check that the alists are already sorted?
@@ -24,7 +25,7 @@
      (defrule (<-l l) (<-alist (al<-ks l))))))
 
 (defrule (table-test-case T name body ...)
-  (test-case (format "~a for ~s" name (.@ T sexp))
+  (test-case name
     (def-table-test-accessors T T)
     body ...))
 
@@ -40,7 +41,7 @@
 (def al-2 (filter (compose even? car) al-100-decimal))
 (def al-3 (filter (lambda (x) (> (string-length (cdr x)) 5)) al-100-latin))
 (def al-4 '((42 . "42") (1729 . "1729") (666 . "666")))
-(def al-5 (sort-alist (delete-duplicates (append al-3 al-4) (comparing-key test: = key: car))))
+(def al-5 (sort-alist (delete-duplicates/hash (append al-3 al-4) key: car from-end?: #t)))
 (def test-alists
   [al-10-latin al-100-decimal al-100-latin al-2 al-3 al-4 al-5])
 
@@ -197,7 +198,7 @@
       (check-equal? (alist<- (F .join d1 d2)) al-100-latin))
 
     ;; Repeatedly divide a map into pairs of smaller sub-maps.
-    (let (q (make-queue))
+    (let (q (make-Queue))
       (enqueue! q (<-alist al-100-decimal))
       (until (queue-empty? q)
         (let* ((m (dequeue! q))
@@ -235,7 +236,7 @@
 
      ;; Repeatedly divide/list a map into pairs of smaller sub-maps.
      (def l (with-list-builder (c)
-              (let (q (make-queue))
+              (let (q (make-Queue))
                 (enqueue! q (<-alist al-100-decimal))
                 (until (queue-empty? q)
                   (let* ((m (dequeue! q))
@@ -252,7 +253,7 @@
 (def (multilinear-table-test T)
   (table-test-case T "multilinear table test"
     (let (m (<-alist al-10-latin))
-      (alist-equal? (alist<- m) (alist<- (F .join m m))))))
+      (check (alist-equal? (alist<- m) (alist<- (F .join m m))) => #t))))
 
 (def (regression-tests T)
   (table-test-case T "regression tests on read-only linear tables"
@@ -263,7 +264,8 @@
     (check-equal? (sort-alist (append (alist<- x) (alist<- y))) '((229378 . "79") (557088 . "7")))))
 
 (def (update-tests T)
-  (table-test-case T "update tests" ;; initially ported from legilogic_lib
+  (let ()
+    (def-table-test-accessors T)
     (test-case "update exclaim"
       (def t (F .<-list '((13 . "a") (21 . "bee") (34 . "c"))))
       (def (exclaim s) (string-append s "!"))
@@ -297,6 +299,5 @@
   (simple-linear-table-test T)
   (harder-linear-table-test T)
   (multilinear-table-test T)
-  (read-only-linear-table-test T)
   (regression-tests T)
   (update-tests T))

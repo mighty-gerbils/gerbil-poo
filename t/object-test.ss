@@ -4,10 +4,8 @@
 ;; NB: For debugging, use (import :std/interactive)
 
 (import
-  :gerbil/gambit
-  :std/format :std/sort :std/srfi/13 :std/test
+  :std/format :clan/sort :std/test
   :clan/assert :clan/base :clan/debug
-  :std/sugar
   ../object ../brace)
 
 (def object-test
@@ -24,7 +22,7 @@
       (check-equal? (.get bar x) 18)
       (check-equal? (.slot? foo 'y) #t)
       (check-equal? (.has? foo z) #f)
-      (def (sort-symbols symbols) (sort symbols (λ (a b) (string< (symbol->string a) (symbol->string b)))))
+      (def (sort-symbols symbols) (sort symbols (λ (a b) (string<? (symbol->string a) (symbol->string b)))))
       (check-equal? (sort-symbols (.all-slots foo)) '(x y))
       (check-equal? (sort-symbols (.all-slots bar)) '(x))
       (def my-point (.o (x 3) (y 4)))
@@ -37,7 +35,7 @@
       (def complex (.o (:: @ [] x y) (x+iy (+ x (* 0+1i y)))))
       (.def (polar @ [] x+iy)
          (rho (magnitude x+iy)) (theta (angle x+iy)))
-      (check-equal? (.get (.mix my-colored-point polar complex) rho) 5)
+      (check-equal? (.get (.mix my-colored-point polar complex) rho) 5))
     (test-case "slot tests from poo.md"
       (let ((x 1) (y 2))
         (.def point (x) (y))
@@ -52,24 +50,24 @@
       (.def (hello @ [] name)
         (language 'en)
         (greeting (format greeting-fmt name))
-        (greeting-fmt "hello, ~a"))
+        (greeting-fmt "hello, %a"))
       (.def (localize-hello @ [hello] language)
         (name "poo")
-        (greeting-fmt (next) (if (eq? language 'fr) "salut, ~a" (next))))
+        (greeting-fmt (next) (if (eq? language 'fr) "salut, %a" (next))))
       (.def (french-hello @ localize-hello)
         (language 'fr))
       (check-equal? (.get localize-hello greeting) "hello, poo")
-      (check-equal? (.get french-hello greeting) "salut, poo")))
+      (check-equal? (.get french-hello greeting) "salut, poo"))
     (test-case "simple hello tests"
       (.def hello
         (name (error "Undefined"))
-        (greeting (format "Hello, ~a." name))
+        (greeting (format "Hello, %a." name))
         (level 0))
       (.def (alice @ hello)
         (name "Alice")
         (level => + 1)
         (language 'english)
-        (greeting (previous) (if (eq? language 'french) (format "Salut, ~a." name) (previous))))
+        (greeting (previous) (if (eq? language 'french) (format "Salut, %a." name) (previous))))
       (.def (bob @ alice greeting)
         (name "Bob")
         (level => + 1)

@@ -1,13 +1,14 @@
 (export #t)
 
 (import
-  :std/sugar :std/test
+  :std/test
   :clan/base :clan/testing
   ../object ../mop ../number ../type ../trie
   ./table-testing)
 
 (def (simple-tests T)
-  (table-test-case T "manual tests ported from legilogic_lib"
+  (let ()
+    (def-table-test-accessors T)
     (test-case "Simple constructors"
       (check-equal? (E .empty) (Empty))
       (check-equal? (F .singleton 0 "a") (Leaf "a"))

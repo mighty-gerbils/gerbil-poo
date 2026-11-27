@@ -6,16 +6,15 @@
 (export #t)
 
 (import
-  (for-syntax
-   (only-in :std/srfi/1 list-index split-at))
+  (only-in :std/list/list append-map)
+  (for-syntax (only-in :clan/list list-index))
   (only-in :std/error deferror-class defraise/context)
-  (only-in :std/generic defgeneric)
-  (only-in :std/misc/list-builder with-list-builder)
-  (only-in :std/misc/list pop!)
-  (only-in :std/misc/repr repr pr)
-  (only-in :std/misc/walist walist)
-  (only-in :std/srfi/1 every append-map)
-  (only-in :std/sugar defrule try catch)
+  (only-in :clan/generic defgeneric)
+  (only-in :std/list/list-builder with-list-builder)
+  (only-in :std/list/list pop!)
+  (only-in :clan/repr repr pr)
+  (only-in :std/list/walist walist)
+
   (only-in :std/values list->values)
   (only-in :clan/base λ compose nest invalid)
   (only-in :clan/io u8vector<-<-marshal <-u8vector<-unmarshal
@@ -112,7 +111,7 @@
 (defmethod (@@method :sexp object)
   (λ (self)
     (cond
-     ((.has? self .type .sexp<-) (.call (.@ self .type) .sexp<- self))
+     ((and (.has? self .type) (.has? (.@ self .type) .sexp<-)) (.call (.@ self .type) .sexp<- self))
      ((.has? self sexp) (.@ self sexp))
      (else self))))
 

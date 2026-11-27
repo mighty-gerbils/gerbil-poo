@@ -11,16 +11,17 @@
 (import
   (prefix-in (only-in Runtime object? make-object) @) ;; Rename them before we shadow them
   (for-syntax (only-in :clan/base !>)
-              (only-in :std/iter for/collect)
-              (only-in :std/misc/list push!)
-              (only-in :std/misc/list-builder with-list-builder))
-  (only-in :std/error deferror-class Exception)
-  (only-in :std/misc/hash hash->list/sort hash-ref/default hash-ensure-ref hash-ensure-modify!)
-  (only-in :std/iter for for/collect)
-  (only-in :std/misc/list-builder with-list-builder)
-  (only-in :std/misc/list aset flatten)
-  (only-in :std/sort sort)
-  (only-in :std/sugar awhen defrule with-id with-id/expr)
+  :std/iter
+              (only-in :std/list/list push!)
+              (only-in :std/list/list-builder with-list-builder))
+  (only-in :gerbil/runtime/error Exception)
+  (only-in :std/hash/misc hash->list/sort hash-ref/default hash-ensure-ref hash-ensure-modify!)
+  :std/iter
+  (only-in :std/list/list-builder with-list-builder)
+  (only-in :std/list/alist aset)
+  (only-in :std/list/list flatten)
+  (only-in :clan/sort sort)
+
   (only-in :clan/base modify! looking-for λ symbol<? constantly rcurry let-id-rule defonce)
   (only-in :clan/list c3-compute-precedence-list))
 
@@ -374,7 +375,7 @@
    (with-prefixed-slots ctx (prefix slot ...) self body ...))
   ((_ ctx (prefix) self body ...) (begin body ...))
   ((_ ctx (prefix slot slots ...) self body ...)
-   (with-id/expr ctx ((var #'prefix #'slot))
+   (with-id ((var ctx prefix slot))
      (let-id-rule (var (.@ self slot))
        (with-prefixed-slots ctx (prefix slots ...) self body ...)))))
 
@@ -383,7 +384,7 @@
    (def-prefixed-slots ctx (prefix slot ...) self))
   ((_ ctx (prefix) self) (void))
   ((_ ctx (prefix slot slots ...) self)
-   (with-id ctx ((var #'prefix #'slot))
+   (with-id ((var ctx prefix slot))
      (def var (.@ self slot))
      (def-prefixed-slots ctx (prefix slots ...) self))))
 
@@ -483,8 +484,8 @@
          ((hash-get added-hash slot) => (lambda (spec) (hash-remove! added-hash slot) (c [slot . spec])))
          (else (c ss))))
       (for (slot added)
-        (awhen (spec (hash-get added-hash slot))
-          (hash-remove! added-hash slot) (c [slot . spec])))))
+        (let (spec (hash-get added-hash slot))
+          (when spec (hash-remove! added-hash slot) (c [slot . spec]))))))
   (make-object slots: slots supers: (object-supers self) defaults: (object-defaults self)))
 
 ;; TODO: find an efficient way to repeatedly override one field in a pure way without leaking memory,

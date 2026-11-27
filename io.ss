@@ -1,18 +1,16 @@
 (export #t)
 
 (import
-  (only-in :gerbil/gambit object->serial-number object->string)
-  :gerbil/gambit
-  (only-in :gerbil/runtime/mop write-style)
   :std/assert
   :std/format
-  :std/generic
+  (only-in :gerbil/runtime/gambit macro-writeenv-style)
+  (only-in :std/error ignore-errors check-argument)
+  (only-in :std/encoding/json/writer write-json-object)
+  (only-in :std/io BufferedWriter)
   :std/iter
-  :std/misc/repr
-  :std/misc/walist
-  (only-in :std/sugar defrule ignore-errors hash try catch)
-  :std/stxutil
-  :std/text/json
+  :clan/repr
+  :std/list/walist
+  :std/encoding/json
   :clan/base
   :clan/hash
   :clan/io
@@ -20,48 +18,48 @@
   ./object
   ./mop)
 
+(begin-foreign (include "~~lib/_gambit#.scm"))
+
 ;;; Byte I/O
 
-;; gf to effectfully read a byte from a stream or stream-like object.
-;; Byte <- In
-(.defgeneric (object-read-byte in)
-  default:
-  (λ (in)
-    (if (input-port? in) (read-u8 in)
-        (error "Trying to read-u8 from unsupported object" in))))
+(def (object-read-byte in)
+  (if (input-port? in) (read-u8 in) (.call in .object-read-byte)))
 
-;; gf to effectfully write a byte to a stream or stream-like object.
-;; Unit <- Byte Out
-(.defgeneric (object-write-byte byte out))
+(def (object-write-byte byte out)
+  (if (output-port? out) (write-u8 byte out) (.call out .object-write-byte byte)))
 
-;; gf to effectfully read bytes from a stream or stream-like object into a u8vector
-;; Unit <- In Bytes ?offset: UInt ?length: UInt
-(.defgeneric (read-bytes-into bs in offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
-  default:
-  (λ (in l)
-    (for (i (in-range length))
-      (let ((b (read-u8 in))) ;; TODO: handle EOF, return number of bytes read???
-        (u8vector-set! bs (+ i offset) b)))))
+;; Return the number of bytes copied, including zero at EOF.
+(def (read-bytes-into bs in offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
+  (check-argument (<= 0 offset (+ offset length) (u8vector-length bs)) "valid byte range" [offset length])
+  (cond
+   ((zero? length) 0)
+   ((input-port? in) (read-subu8vector bs offset (+ offset length) in))
+   ((.has? in .read-bytes-into) (.call in .read-bytes-into bs offset: offset length: length))
+   (else
+    (let loop ((n 0))
+      (if (= n length) n
+        (let (byte (object-read-byte in))
+          (if (eof-object? byte) n
+            (begin (u8vector-set! bs (+ offset n) byte) (loop (1+ n))))))))))
 
-;; gf to effectfully read bytes from a stream or stream-like object into a new u8vector
-;; Bytes <- In UInt
-(.defgeneric (object-read-bytes length in)
-  default:
-  (λ (in length)
-    (def bs (make-u8vector length))
-    (if (input-port? in)
-      (let ((n (read-u8vector* bs in))) (assert! (= n length)))
-      (read-bytes-into bs in length: length))
-    bs))
+(def (object-read-bytes length in)
+  (if (and (object? in) (.has? in .object-read-bytes))
+    (.call in .object-read-bytes length)
+    (let (bs (make-u8vector length))
+      (let loop ((offset 0))
+        (unless (= offset length)
+          (let (n (read-bytes-into bs in offset: offset))
+            (when (zero? n) (error "Unexpected end of byte stream" length offset))
+            (loop (+ offset n)))))
+      bs)))
 
-;; gf to effectfully write bytes to a stream or stream-like object from a u8vector
-;; Unit <- Bytes Out ?offset: UInt ?length: UInt
-(.defgeneric (object-write-bytes bs out offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
-  default:
-  (λ (out bs offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
-    (for (i (in-range length))
-      (write-u8 (u8vector-ref bs (+ i offset)) out))))
-
+(def (object-write-bytes bs out offset: (offset 0) length: (length (- (u8vector-length bs) offset)))
+  (check-argument (<= 0 offset (+ offset length) (u8vector-length bs)) "valid byte range" [offset length])
+  (cond
+   ((output-port? out) (write-subu8vector bs offset (+ offset length) out))
+   ((.has? out .object-write-bytes) (.call out .object-write-bytes bs offset: offset length: length))
+   (else (for ((i (in-range offset (+ offset length))))
+           (object-write-byte (u8vector-ref bs i) out)))))
 
 ;;; Printing objects as per std/misc/repr
 
@@ -73,8 +71,8 @@
       (d "#" (object->serial-number self) "#;{(inconsistent object)")
       (for-each (lambda (slot) (d " " slot)) (map car (append (object-slots self) (object-defaults self))))
       (d "}"))
-     ((.has? self .type .print-representation) ((.@ self .type .print-representation) self port options))
-     ((.has? self .type .sexp<-) (write ((.@ self .type .sexp<-) self) port))
+     ((and (.has? self .type) (.has? (.@ self .type) .print-representation)) ((.@ self .type .print-representation) self port options))
+     ((and (.has? self .type) (.has? (.@ self .type) .sexp<-)) (write ((.@ self .type .sexp<-) self) port))
      ((.has? self .type) (print-class-object self port options))
      ((.has? self print-representation) (.call self print-representation port options))
      ((.has? self sexp) (write (.@ self sexp) port))
@@ -109,17 +107,17 @@
 ;;; JSON I/O
 
 (defmethod (@method :write-json object)
-  (lambda (self port)
-    (cond
-     ((.has? self .type .write-json) ((.@ self .type .write-json) self port))
-     ((.has? self .type .json<-) (write-json ((.@ self .type .json<-) self) port))
-     ((.has? self sexp) (write-json (object->string (.@ self sexp)) port))
-     (else (write-json (walist (.alist self)) port)))))
+  (lambda (self (writer : BufferedWriter) ctx)
+    (if (and (.has? self .type) (.has? (.@ self .type) .write-json))
+      (let (text (call-with-output-string ""
+                   (lambda (port) ((.@ self .type .write-json) self port))))
+        (writer.write-string-utf8 text))
+      (write-json-object writer ((method-ref self ':json) self) ctx))))
 (defmethod (@method :json object)
   (lambda (self)
     (cond
-     ;;((.has? self .type .write-json) self) ;; TODO: Uncomment after vyzo/gerbil#595 goes through
-     ((.has? self .type .json<-) ((.@ self .type .json<-) self))
+     ;;((and (.has? self .type) (.has? (.@ self .type) .write-json)) self) ;; TODO: Uncomment after vyzo/gerbil#595 goes through
+     ((and (.has? self .type) (.has? (.@ self .type) .json<-)) ((.@ self .type .json<-) self))
      ((.has? self sexp) (object->string (.@ self sexp)))
      (else (hash<-object self)))))
 
@@ -194,7 +192,7 @@
       (if inconsistent?
         (values (map car (append (object-slots self) (object-defaults self))) (hash))
         (values (.all-slots self) (object-%instance self))))
-    (def style (write-style we))
+    (def style (macro-writeenv-style we))
     (def mark? (eq? style 'mark))
     (def (s x) (unless mark? (##wr-str we x)))
     (def (w x) (##wr we x))
@@ -223,9 +221,9 @@
                 slots)
       (s "}"))
     (cond
-     ((.has? self .type .write-object)
+     ((and (.has? self .type) (.has? (.@ self .type) .write-object))
       ((.@ self .type .write-object) we self))
-     ((.has? self .type .sexp<-)
+     ((and (.has? self .type) (.has? (.@ self .type) .sexp<-))
       (comma) (w ((.@ self .type .sexp<-) self)))
      ;;((.has? self .type) (print-class-object self (macro-writeenv-port we) (current-representation-options)))
      ((.has? self write-object) (.call self write-object we))
@@ -237,7 +235,7 @@
   transparent: #t)
 (defmethod (@method :wr TV)
   (lambda (self writeenv)
-    (def style (values (write-style writeenv))) ;; prevent inlining, until v0.18.2
+    (def style (macro-writeenv-style writeenv))
     (def mark? (eq? style 'mark))
     (def (s x) (unless mark? (##wr-str writeenv x)))
     (def (w x) (##wr writeenv x))
@@ -267,5 +265,20 @@
             (else (s "#") (w (object->serial-number self))
                   (s " #;(TV ") (w type) (s " ") (w value) (s ")")))))))))
 
-(def (TS type json-string) (TS type (<-string type string)))
+(def (TS type text) (TV type (<-string type text)))
 (def (TJ type json-string) (TV type (<-json-string type json-string)))
+
+;; v0.19 no longer forwards Gambit's printer to the Gerbil :wr method.
+;; Preserve the installed printer for every other type and participate in
+;; both phases of write-shared so repeated references and cycles keep labels.
+(let (previous ##wr)
+  (##wr-set!
+   (lambda (we x)
+     (if (or (object? x) (TV? x))
+       (let (write-fields (method-ref x ':wr))
+         (if (eq? (macro-writeenv-style we) 'mark)
+           (when (##wr-mark-begin we x)
+             (write-fields x we)
+             (##wr-mark-end we x))
+           (when (##wr-stamp we x) (write-fields x we))))
+       (previous we x)))))

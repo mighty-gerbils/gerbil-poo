@@ -13,9 +13,8 @@
 (import
   :std/error
   :std/iter
-  :std/misc/number
+  :std/number/misc
   :clan/base
-  (only-in :std/srfi/133 vector-map)
   ./object ./mop ./brace ./number ./type)
 
 

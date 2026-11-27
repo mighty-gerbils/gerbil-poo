@@ -1,23 +1,7 @@
 (export
   type-test)
 
-(import
-  :gerbil/gambit
-  :std/assert
-  :std/format
-  :std/misc/repr   :std/misc/ports
-  :std/pregexp
-  :std/sort
-  :std/srfi/13
-  :std/sugar
-  :std/test
-  :clan/assert
-  :clan/base
-  :clan/exception
-  ../object
-  ../mop
-  ../number
-  ../type)
+(import :std/assert :std/test :clan/base ../object ../mop ../number ../type)
 
 (defrule (check-rep parse unparse rep obj)
   (begin ;;let ((rep rep) (obj obj))
@@ -60,6 +44,8 @@
       (check-exception ((validate (Fun String Number Number <- Any Any) f) 2 3) true))
     (test-case "Record test"
       (def Foo (Record x: [(UIntN 8)] y: [Bytes32]))
-      ;; TODO: test Record ...
-      (void))
-    ))
+      (def r (object<-alist (list (cons 'x 5) (cons 'y (make-u8vector 32 0)))))
+      (check (element? Foo r) => #t)
+      (check (element? Foo (.cc r x: 256)) => #f)
+      (check (element? Foo (object<-alist '((x . 5)))) => #f)
+      (check (element? (Record) (object<-alist [])) => #t))))

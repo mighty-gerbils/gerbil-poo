@@ -4,16 +4,18 @@
 (export #t)
 
 (import
+  (only-in :std/list/list append-map)
   (only-in :std/assert assert!)
-  (only-in :std/iter for/collect for in-range in-iota)
-  (only-in :std/misc/bytes big uint->u8vector u8vector->uint)
-  (only-in :std/misc/hash hash-key-value-map hash-ensure-ref)
-  (only-in :std/misc/list pop! acons)
-  (only-in :std/misc/number n-bits->n-u8)
-  (only-in :std/srfi/1 append-map any every)
-  (only-in :std/srfi/43 vector-index vector-map vector-unfold vector-for-each)
-  (only-in :std/sugar defrule hash with-id ignore-errors)
-  (only-in :std/text/hex hex-decode hex-encode)
+  :std/iter
+  (only-in :std/vector/u8vector big uint->u8vector u8vector->uint)
+  (only-in :std/hash/misc hash-key-value-map hash-ensure-ref)
+  (only-in :std/list/list pop!)
+  (only-in :std/list/alist acons)
+  (only-in :std/number/misc n-bits->n-u8)
+  (only-in :std/vector/vector vector-map/index vector-for-each/index vector-least-index)
+  (only-in :std/error ignore-errors)
+
+  (only-in :std/encoding/hex hex-decode hex-encode)
   (only-in :clan/assert assert-equal!)
   (only-in :clan/base λ compose invalid)
   (only-in :clan/io u8vector<-<-marshal <-u8vector<-unmarshal write-u8vector*
@@ -35,10 +37,10 @@
   (def n (vector-length v))
   (for ((v2 rst))
     (assert! (= n (vector-length v2)) "vector-map-in-order: lengths should be the equal"))
-  (vector-unfold
-   (lambda (i)
-     (apply f i (vector-ref v i) (map (cut vector-ref <> i) rst)))
-   n))
+  (let (result (make-vector n))
+    (for ((i (in-range n)))
+      (vector-set! result i (apply f i (vector-ref v i) (map (cut vector-ref <> i) rst))))
+    result))
 
 (define-type (Tuple. @ [methods.bytes<-marshal Type.] types)
   type-list: (vector->list types)
@@ -47,14 +49,14 @@
       (def l (vector-length types))
       (and (vector? x) (= (vector-length x) l)
            (let/cc return
-             (for ((i (in-iota l)))
+             (for ((i (in-range l)))
                (unless (element? (vector-ref types i) (vector-ref x i)) (return #f)))
              #t)))
-  .sexp<-: (lambda (v) `(vector ,@(vector->list (vector-map (lambda (_ t x) (sexp<- t x)) types v))))
-  .json<-: (lambda (v) (vector->list (vector-map (lambda (_ t x) (json<- t x)) types v)))
-  .<-json: (lambda (j) (vector-map (lambda (_ t x) (<-json t x)) types (if (list? j) (list->vector j) j)))
+  .sexp<-: (lambda (v) `(vector ,@(vector->list (vector-map/index (lambda (_ t x) (sexp<- t x)) types v))))
+  .json<-: (lambda (v) (vector->list (vector-map/index (lambda (_ t x) (json<- t x)) types v)))
+  .<-json: (lambda (j) (vector-map/index (lambda (_ t x) (<-json t x)) types (if (list? j) (list->vector j) j)))
   .marshal: (lambda (v port)
-              (vector-for-each (lambda (_ type val) (marshal type val port))
+              (vector-for-each/index (lambda (_ type val) (marshal type val port))
                                types v))
   .unmarshal: (lambda (port) (vector-map-in-order (lambda (_ type) (unmarshal type port)) types)))
 (def (Tuple . type-list) ;; type of tuples, heterogeneous arrays of given length and type
@@ -158,7 +160,7 @@
   ;; WE ASSUME THE JSON'S ARE DISJOINT, AS ARE THE VALUES (BUT WE DISCRIMINATE WHEN MARSHALLING)
   .discriminant-length-in-bits: (integer-length (1- (length types)))
   .discriminant-length-in-bytes: (n-bits->n-u8 .discriminant-length-in-bits)
-  .discriminant<-: (lambda (v) (let/cc return (vector-for-each (lambda (i t) (when (element? t v) (return i))) types@) #f))
+  .discriminant<-: (lambda (v) (let/cc return (vector-for-each/index (lambda (i t) (when (element? t v) (return i))) types@) #f))
   .sexp<-: (lambda (v) (sexp<- (vector-ref types@ (.discriminant<- v)) v))
   .json<-: (lambda (v) (def disc (.discriminant<- v))
               ;;[disc (json<- (vector-ref types@ disc) v)])
@@ -219,9 +221,9 @@
   .length-in-bits: (integer-length (1- (vector-length .vals@)))
   .length-in-bytes: (n-bits->n-u8 .length-in-bits)
   .<-uint: (cut vector-ref .vals@ <>)
-  .uint<-: (lambda (v) (vector-index (cut equal? <> v) .vals@))
+  .uint<-: (lambda (v) (vector-least-index (cut equal? <> v) .vals@))
   .json<-: (lambda (v) (vector-ref .json@ (.uint<- v)))
-  .<-json: (lambda (j) (vector-index (cut equal? <> j) .json@))
+  .<-json: (lambda (j) (vector-least-index (cut equal? <> j) .json@))
   .bytes<-: (compose (cut uint->u8vector <> big .length-in-bytes) .uint<-)
   .<-bytes: (compose .<-uint u8vector->uint)
   .marshal: => (lambda (super) (if (zero? .length-in-bytes) void super))
@@ -331,7 +333,7 @@
 ;; TODO: Support single inheritance.
 ;; TODO: Support multiple inheritance.
 (def (Record . args)
-  (def supers (if (keyword? (car args)) [] (pop! args)))
+  (def supers (if (or (null? args) (keyword? (car args))) [] (pop! args)))
   {(:: @ (cons supers Class.))
    slots: =>.+ (object<-alist
                 (map (match <> ([kw type . options]
@@ -396,7 +398,7 @@
       ((_ e) (with-syntax ((sum sum-id) (tag* tag-sym)) #'(.call sum make 'tag* e))))))
 (defrule (define-sum-constructors sum-id variant-id ...)
   (begin
-    (with-id sum-id ((sum-variant-id #'sum-id "-" #'variant-id))
+    (with-id ((sum-variant-id sum-id sum-id "-" variant-id))
       (defsyntax-for-match sum-variant-id
         (sum-constructor-match-transformer 'variant-id)
         (sum-constructor-expr-transformer #'sum-id 'variant-id)))

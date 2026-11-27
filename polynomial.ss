@@ -5,12 +5,10 @@
 (import
   :std/error
   :std/iter
-  :std/misc/number
-  :std/sugar
+  :std/number/misc
   :std/values
   :clan/base
   :std/debug/DBG
-  (only-in :std/srfi/133 vector-map vector-index-right)
   ./object ./mop ./brace ./number ./type)
 
 (defrule (let0 (x init) body ...) (let ((x init)) body ... x))
@@ -33,7 +31,8 @@
   (lambda (P) ;; strip leading terms that are zeros
     (let* ((= (.@ .Ring .=?))
            (O (.@ .Ring .zero))
-           (d (vector-index-right (lambda (x) (not (= O x))) P))) ;; degree of the polynomial
+           (d (let loop ((i (1- (vector-length P))))
+                (and (>= i 0) (if (= O (vector-ref P i)) (loop (1- i)) i))))) ;; degree of the polynomial
       (cond
        ((equal? d (1- (vector-length P))) P)
        (d (subvector P 0 (1+ d)))
