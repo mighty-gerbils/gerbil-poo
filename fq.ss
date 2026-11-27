@@ -129,14 +129,29 @@
   .n<-: identity ;; Convert to packed bignum from working representation
   .<-n: identity) ;; Convert to working representation from packed bignum
 
+;; In general, we'll take the minimal-(Hamming-)weight polynomial (lexicographically lowest,
+;; with lowest exponents after the leading one) among the *sparsest*
+;; (with least number of non-zero terms) of the primitive polynomial
+;; (irreducible, and has a generator of F^×_q as root;
+;; divides x^q-1 but not x^d-1 for any proper divisor d of q-1).
+;; Or else, we can pick the Conway polynomial https://en.wikipedia.org/wiki/Conway_polynomial_(finite_fields)
+
 ;; For 𝐹_2^8 we use the same irreducible polynomial as AES / Rijndael: 𝑝(𝑥)=𝑥^8+𝑥^4+𝑥^3+𝑥+1
 (define-type (F_2^8 @ [F_2^n.])
-  .n: 8 .xn: 27)
+  .n: 8 .xn: #x1b)
+
+;; For 𝐹_2^16 we use the primitive polynomial 𝑝(𝑥)=𝑥^16+𝑥^12+𝑥^3+𝑥+1
+(define-type (F_2^16 @ [F_2^n.])
+  .n: 16 .xn: #x100B)
+
+;; For 𝐹_2^32 we use the primitive polynomial 𝑝(𝑥)=𝑥^32+𝑥^22+𝑥^2+𝑥+1
+(define-type (F_2^32 @ [F_2^n.])
+  .n: 32 .xn: #x400007)
 
 ;; For 𝐹_2^64 we use the NIST SP800-38D (GCM) Polynomial 𝑝(𝑥)=𝑥^64+𝑥^4+𝑥^3+𝑥+1
 (define-type (F_2^64 @ [F_2^n.])
-  .n: 64 .xn: 27)
+  .n: 64 .xn: #x1b)
 
 ;; For 𝐹_2^256, we use 𝑝(𝑥)=𝑥^256+𝑥^10+𝑥^5+𝑥^2+1 https://math.stackexchange.com/questions/4815536/what-is-the-conway-polynomial-for-gf2256
 (define-type (F_2^256 @ [F_2^n.])
-  .n: 256 .xn: 1061)
+  .n: 256 .xn: #x425)
